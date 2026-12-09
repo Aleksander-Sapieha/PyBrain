@@ -1,31 +1,31 @@
 # pybrain.py
-
 import sys
 import importlib.util
 import os
+from collections.abc import Callable
 
-loaded_files = set()
+loaded_files: set[str] = set()
 
-def load_bf_file(path):
+def load_bf_file(path: str) -> str:
     """Load a .bf file, handle nested imports, and return its contents."""
     global loaded_files
 
-    path = os.path.abspath(path)
+    _path: str = os.path.abspath(path)
 
     # Avoid re-importing the same file
-    if path in loaded_files:
+    if _path in loaded_files:
         return ""
 
-    loaded_files.add(path)
+    loaded_files.add(_path)
 
     with open(path, "r") as f:
         text = f.read()
 
-    lines = text.splitlines()
-    output = []
+    lines: list[str] = text.splitlines()
+    output: list[str] = []
 
     for line in lines:
-        line = line.strip()
+        line: str = line.strip()
 
         if line.startswith("#import"):
             # Parse import syntax #import "filename"
@@ -34,7 +34,7 @@ def load_bf_file(path):
             file_path = line[start:end]
 
             # Resolve relative to current file directory
-            dirpath = os.path.dirname(path)
+            dirpath = os.path.dirname(_path)
             file_path = os.path.join(dirpath, file_path)
 
             # Recursively load imported file
@@ -46,46 +46,72 @@ def load_bf_file(path):
     return "\n".join(output)
 
 
-external_functions = {}
+external_functions: dict[str, Callable[[list[int], list[int]], dict[str, int]]] = {}
 
-def load_plugins(folder="python"):
+def load_plugins(folder: str = "python") -> None:
+    """Load all Python plugin files from the specified folder and register their functions.
+
+    Args:
+        folder (str, optional): The folder containing plugin files. Defaults to "python".
+    """
     for file in os.listdir(folder):
         if file.endswith(".py"):
             path = os.path.join(folder, file)
             spec = importlib.util.spec_from_file_location(file[:-3], path)
-            module = importlib.util.module_from_spec(spec)
+            if spec is None:
+                raise ImportError(f"Could not load plugin spec for '{path}'")
+            module: object = importlib.util.module_from_spec(spec)
+            assert spec.loader is not None
             spec.loader.exec_module(module)
             # Register all functions from the plugin module
             for name in dir(module):
                 if callable(getattr(module, name)):
                     external_functions[name] = getattr(module, name)
 
-def call_external(mem, func_name, args):
+def call_external(mem: list[int], func_name: str, args: list[int]) -> dict[str, int]:
+    """Call an external function registered from a plugin.
+
+    Args:
+        mem (list[int]): The Brainfuck memory array.
+        func_name (str): The name of the external function to call.
+        args (list[int]): Arguments to pass to the external function.
+
+    Returns:
+        dict: The result of the external function call.
+    """
     if func_name in external_functions:
-        return external_functions[func_name](mem, args)
+        func: Callable[[list[int], list[int]], dict[str, int]] = external_functions[func_name]
+        return func(mem, args)
     else:
         raise Exception(f"External function '{func_name}' not found")
 
-def brainfuck_interpreter(code, input_func=input, output_func=print):
-    memory = [0] * 30000
-    ptr = 0
-    pc = 0
-    code_len = len(code)
+def brainfuck_interpreter(code: str, input_func: Callable[[], str] = input, output_func: Callable[[str], None] = print) -> None:
+    """Interpret and execute Brainfuck code with support for extended commands.
+
+    Args:
+        code (str): The Brainfuck code to execute.
+        input_func (callable, optional): Function to read input. Defaults to input.
+        output_func (callable, optional): Function to output characters. Defaults to print.
+    """
+    memory: list[int] = [0] * 30000
+    ptr: int = 0
+    pc: int = 0
+    code_len: int = len(code)
 
     # Precompute matching brackets
-    brackets = {}
-    stack = []
+    brackets: dict[int, int] = {}
+    stack: list[int] = []
     for i, c in enumerate(code):
         if c == '[':
             stack.append(i)
         elif c == ']':
-            start = stack.pop()
+            start: int = stack.pop()
             brackets[start] = i
             brackets[i] = start
 
     # Find function definitions
-    functions = {}  # func_id -> (start, end)
-    i = 0
+    functions: dict[int, tuple[int, int]] = {}  # func_id -> (start, end)
+    i: int = 0
     while i < code_len:
         if code[i] == ':':
             i += 1
@@ -98,7 +124,7 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
             i = func_end
         i += 1
 
-    call_stack = []
+    call_stack: list[int] = []
 
     while pc < code_len:
         cmd = code[pc]
@@ -111,7 +137,7 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
         elif cmd == '-':
             memory[ptr] = (memory[ptr] - 1) % 256
         elif cmd == '.':
-            output_func(chr(memory[ptr]), end='')
+            output_func(chr(memory[ptr]))
         elif cmd == ',':
             memory[ptr] = ord(input_func()[0])
         elif cmd == '[' and memory[ptr] == 0:
@@ -126,7 +152,7 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
             func_start, func_end = functions[func_id]
             call_stack.append(pc)  # Return address
             pc = func_start - 1
-        elif cmd == ':' and pc in [start for start, end in functions.values()]:
+        elif cmd == ':' and pc in [start for start, _ in functions.values()]:
             # Skip function body if not called
             end = [end for start, end in functions.values() if start == pc+1][0]
             pc = end
@@ -144,7 +170,7 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
                 pc += 1
 
             # === Parse a list of integer arguments ===
-            args = []
+            args: list[int] = []
             while pc < code_len:
                 # If not a digit, stop parsing arguments
                 if not code[pc].isdigit():
@@ -175,14 +201,21 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
 
 
 
+if __name__ == "__main__":
+    file: str = sys.argv[1]
+    path: str = sys.argv[2] if len(sys.argv) > 2 else "python"
 
-file = sys.argv[1]
+    if(file):
+        with open(file) as bfpp_code:
+            load_plugins(path)
+            brainfuck_interpreter(load_bf_file(file))
+        
 
-if(file):
-    with open(file) as bfpp_code:
-        load_plugins()
-        brainfuck_interpreter(load_bf_file(file))
-    
-
-else:
-    print("Usage: pybrain [filename]")
+    else:
+        print(
+            "Usage: pybrain [filename]", 
+            sep="", 
+            end="\n", 
+            file=sys.stderr, 
+            flush=True
+        )
