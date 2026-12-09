@@ -1,1 +1,3 @@
-A WIP Brainfuck Extension
+# Py Brain
+
+A WIP Brainfuck Extension written in Python.

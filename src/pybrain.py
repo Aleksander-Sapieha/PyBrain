@@ -49,6 +49,11 @@ def load_bf_file(path):
 external_functions = {}
 
 def load_plugins(folder="python"):
+    """Load all Python plugin files from the specified folder and register their functions.
+
+    Args:
+        folder (str, optional): The folder containing plugin files. Defaults to "python".
+    """
     for file in os.listdir(folder):
         if file.endswith(".py"):
             path = os.path.join(folder, file)
@@ -67,6 +72,13 @@ def call_external(mem, func_name, args):
         raise Exception(f"External function '{func_name}' not found")
 
 def brainfuck_interpreter(code, input_func=input, output_func=print):
+    """Interpret and execute Brainfuck code with support for extended commands.
+
+    Args:
+        code (str): The Brainfuck code to execute.
+        input_func (callable, optional): Function to read input. Defaults to input.
+        output_func (callable, optional): Function to output characters. Defaults to print.
+    """
     memory = [0] * 30000
     ptr = 0
     pc = 0
@@ -177,10 +189,11 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
 
 
 file = sys.argv[1]
+path = sys.argv[2] if len(sys.argv) > 2 else "python"
 
 if(file):
     with open(file) as bfpp_code:
-        load_plugins()
+        load_plugins(path)
         brainfuck_interpreter(load_bf_file(file))
     
 
