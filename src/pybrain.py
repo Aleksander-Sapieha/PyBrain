@@ -1,4 +1,4 @@
-# bffpp.py
+# pybrain.py
 
 import sys
 import importlib.util
@@ -181,8 +181,8 @@ file = sys.argv[1]
 if(file):
     with open(file) as bfpp_code:
         load_plugins()
-        brainfuck_interpreter(bfpp_code)
+        brainfuck_interpreter(load_bf_file(file))
     
 
 else:
-    print("Usage: bffpp [filename]")
+    print("Usage: pybrain [filename]")
