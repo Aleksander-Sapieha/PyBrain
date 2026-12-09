@@ -66,6 +66,16 @@ def load_plugins(folder="python"):
                     external_functions[name] = getattr(module, name)
 
 def call_external(mem, func_name, args):
+    """Call an external function registered from a plugin.
+
+    Args:
+        mem (list): The Brainfuck memory array.
+        func_name (str): The name of the external function to call.
+        args (list): Arguments to pass to the external function.
+
+    Returns:
+        Any: The result of the external function call.
+    """
     if func_name in external_functions:
         return external_functions[func_name](mem, args)
     else:
@@ -187,15 +197,15 @@ def brainfuck_interpreter(code, input_func=input, output_func=print):
 
 
 
+if __name__ == "__main__":
+    file = sys.argv[1]
+    path = sys.argv[2] if len(sys.argv) > 2 else "python"
 
-file = sys.argv[1]
-path = sys.argv[2] if len(sys.argv) > 2 else "python"
+    if(file):
+        with open(file) as bfpp_code:
+            load_plugins(path)
+            brainfuck_interpreter(load_bf_file(file))
+        
 
-if(file):
-    with open(file) as bfpp_code:
-        load_plugins(path)
-        brainfuck_interpreter(load_bf_file(file))
-    
-
-else:
-    print("Usage: pybrain [filename]")
+    else:
+        print("Usage: pybrain [filename]")
