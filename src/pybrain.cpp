@@ -1,10 +1,10 @@
 #include <python3.13/Python.h>
 
+// Standard includes
 #include <cctype>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -15,7 +15,9 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
-#include <print>
+
+// Custom includes
+#include "print.hpp"
 
 namespace fs = std::filesystem;
 
@@ -324,7 +326,7 @@ public:
                 cell(memory, pointer) = wrapped_decrement(cell(memory, pointer));
                 break;
             case '.':
-                std::println(encode_utf8(cell(memory, pointer)));
+                print::println(encode_utf8(cell(memory, pointer)));
                 break;
             case ',':
                 cell(memory, pointer) = read_input_character();
@@ -525,7 +527,7 @@ private:
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::cerr << "Usage: pybrain [filename] [plugin-folder]\n";
+        print::errorln("Usage: pybrain [filename] [plugin-folder]");
         return 2;
     }
 
@@ -538,7 +540,7 @@ int main(int argc, char **argv) {
         interpreter.run(code);
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "pybrain: " << error.what() << '\n';
+        print::errorln("pybrain:", error.what());
         return 1;
     }
 }
